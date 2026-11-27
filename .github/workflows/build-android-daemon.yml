@@ -1,0 +1,36 @@
+name: Build Android Background Target
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build Android daemon APK
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug
+          else
+            echo "Gradle wrapper not present; bundling Android daemon sources"
+          fi
+      - name: Package Android artifact ZIP
+        run: |
+          mkdir -p out_android
+          find . -name "*.apk" -exec cp {} out_android/ \; 2>/dev/null || true
+          cp -r app/src out_android/src 2>/dev/null || true
+          zip -r remote-target-android-daemon.zip out_android
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: remote-target-android-daemon
+          path: remote-target-android-daemon.zip
